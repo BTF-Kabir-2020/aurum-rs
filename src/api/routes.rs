@@ -20,6 +20,7 @@ pub fn router(state: AppState) -> axum::Router {
         .route("/api/v1/quote/{symbol}", get(quote))
         .route("/api/v1/history/{symbol}", get(history))
         .route("/api/v1/signal/{symbol}", get(signal))
+        .route("/api/v1/journal/{symbol}", get(journal))
         .with_state(state)
 }
 
@@ -112,6 +113,22 @@ async fn signal(State(state): State<AppState>, Path(symbol_str): Path<String>) -
             )
                 .into_response()
         }
+        Err(e) => error_response(&e),
+    }
+}
+
+async fn journal(
+    State(state): State<AppState>,
+    Path(symbol_str): Path<String>,
+    Query(q): Query<HistoryQuery>,
+) -> Response {
+    let limit = q.limit.unwrap_or(20).clamp(1, 500);
+    let symbol = match symbol_param(&symbol_str) {
+        Ok(s) => s,
+        Err(e) => return error_response(&e),
+    };
+    match crate::storage::load_signal_journal(state.db().await, &symbol, limit).await {
+        Ok(entries) => (StatusCode::OK, Json(dto::journal_dto(&symbol, &entries))).into_response(),
         Err(e) => error_response(&e),
     }
 }

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-11-29
+
+### Added
+
+- **`aurum journal`** — read persisted BUY/SELL/HOLD decisions from local SQLite
+  (`--format text|json|csv`, `--limit`). Research log only; does not place trades.
+- **`GET /api/v1/journal/{symbol}`** — same journal over the HTTP API (`?limit=`).
+
 ## [0.1.0] - 2026-09-21
 
 First public release. Market intelligence engine for XAU/USD with a

@@ -1,6 +1,6 @@
 [package]
 name = "aurum-rs"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "High-performance financial market intelligence engine built in Rust"
 license = "MIT"

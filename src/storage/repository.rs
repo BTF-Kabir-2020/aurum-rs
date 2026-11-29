@@ -183,10 +183,30 @@ pub async fn latest_signal(pool: &SqlitePool, symbol: &Symbol) -> Result<Option<
     .transpose()
 }
 
+/// One persisted rule decision with wall-clock timestamp (research journal).
+#[derive(Debug, Clone, PartialEq)]
+pub struct SignalJournalEntry {
+    pub timestamp: chrono::DateTime<chrono::Utc>,
+    pub signal: Signal,
+}
+
 /// Historic signals for a symbol, oldest first.
 pub async fn load_signals(pool: &SqlitePool, symbol: &Symbol, limit: u32) -> Result<Vec<Signal>> {
-    let rows = sqlx::query_as::<_, (f64, f64, f64, f64, String, i64, i64, String)>(
-        "SELECT price, rsi, ema, momentum, action, strength, max_strength, conditions
+    Ok(load_signal_journal(pool, symbol, limit)
+        .await?
+        .into_iter()
+        .map(|e| e.signal)
+        .collect())
+}
+
+/// Same rows as [`load_signals`], including the stored `timestamp` (oldest first).
+pub async fn load_signal_journal(
+    pool: &SqlitePool,
+    symbol: &Symbol,
+    limit: u32,
+) -> Result<Vec<SignalJournalEntry>> {
+    let rows = sqlx::query_as::<_, (i64, f64, f64, f64, f64, String, i64, i64, String)>(
+        "SELECT timestamp, price, rsi, ema, momentum, action, strength, max_strength, conditions
          FROM signals WHERE symbol = ? ORDER BY timestamp DESC LIMIT ?",
     )
     .bind(symbol.as_str())
@@ -194,17 +214,20 @@ pub async fn load_signals(pool: &SqlitePool, symbol: &Symbol, limit: u32) -> Res
     .fetch_all(pool)
     .await?;
     let mut out = Vec::with_capacity(rows.len());
-    for (price, rsi14, ema20, momentum, action, strength, max_strength, conditions) in rows {
-        out.push(build_signal(
-            price,
-            rsi14,
-            ema20,
-            momentum,
-            &action,
-            strength,
-            max_strength,
-            &conditions,
-        )?);
+    for (ts, price, rsi14, ema20, momentum, action, strength, max_strength, conditions) in rows {
+        out.push(SignalJournalEntry {
+            timestamp: from_ms(ts)?,
+            signal: build_signal(
+                price,
+                rsi14,
+                ema20,
+                momentum,
+                &action,
+                strength,
+                max_strength,
+                &conditions,
+            )?,
+        });
     }
     out.reverse();
     Ok(out)
@@ -405,6 +428,12 @@ mod tests {
         assert_eq!(all.len(), 2);
         assert_eq!(all[0].action, Action::Buy);
         assert_eq!(all[1].action, Action::Sell);
+
+        let journal = load_signal_journal(&pool, &symbol, 10).await.unwrap();
+        assert_eq!(journal.len(), 2);
+        assert!(journal[0].timestamp <= journal[1].timestamp);
+        assert_eq!(journal[0].signal.action, Action::Buy);
+        assert_eq!(journal[1].signal.action, Action::Sell);
     }
 
     #[tokio::test]

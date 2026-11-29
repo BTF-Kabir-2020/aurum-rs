@@ -79,6 +79,23 @@ pub struct SignalDto {
 }
 
 #[derive(Debug, Serialize)]
+pub struct JournalEntryDto {
+    pub timestamp: String,
+    pub price: f64,
+    pub indicators: IndicatorsDto,
+    pub signal: SignalRuleDto,
+    pub conditions: Conditions,
+}
+
+#[derive(Debug, Serialize)]
+pub struct JournalDto {
+    pub version: &'static str,
+    pub symbol: String,
+    pub count: usize,
+    pub entries: Vec<JournalEntryDto>,
+}
+
+#[derive(Debug, Serialize)]
 pub struct DataTagDto {
     pub source: String,
     pub stale: bool,
@@ -147,6 +164,35 @@ pub fn history_dto(mode: &str, timeframe: &str, candles: &[Candle]) -> HistoryDt
                 close: c.close,
                 volume: c.volume,
                 source: c.source.clone(),
+            })
+            .collect(),
+    }
+}
+
+pub fn journal_dto(
+    symbol: &crate::market::Symbol,
+    entries: &[crate::storage::SignalJournalEntry],
+) -> JournalDto {
+    JournalDto {
+        version: API_VERSION,
+        symbol: symbol.display(),
+        count: entries.len(),
+        entries: entries
+            .iter()
+            .map(|e| JournalEntryDto {
+                timestamp: iso(e.timestamp),
+                price: e.signal.price,
+                indicators: IndicatorsDto {
+                    ema20: e.signal.ema20,
+                    rsi14: e.signal.rsi14,
+                    momentum: e.signal.momentum,
+                },
+                signal: SignalRuleDto {
+                    action: String::from(e.signal.action),
+                    strength: e.signal.strength,
+                    max_strength: e.signal.max_strength,
+                },
+                conditions: e.signal.conditions,
             })
             .collect(),
     }

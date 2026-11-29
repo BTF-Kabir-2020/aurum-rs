@@ -53,6 +53,15 @@ enum Command {
         #[arg(long)]
         offline: bool,
     },
+    /// Persisted rule decisions from local SQLite (research journal; no trading).
+    Journal {
+        symbol: String,
+        #[arg(long, default_value_t = 20)]
+        limit: u32,
+        /// text | json | csv
+        #[arg(long, default_value = "text")]
+        format: String,
+    },
     /// Poll the signal in a plain-text loop until Ctrl+C (TUI lands in Phase 12).
     Watch {
         symbol: String,
@@ -128,6 +137,11 @@ async fn main() -> anyhow::Result<()> {
         Some(Command::Signal { symbol, offline }) => {
             market::run_signal(Config::load()?, &symbol, offline).await?
         }
+        Some(Command::Journal {
+            symbol,
+            limit,
+            format,
+        }) => market::run_journal(Config::load()?, &symbol, limit, &format).await?,
         Some(Command::Watch { symbol, offline }) => {
             aurum::tui::app::run(Config::load()?, &symbol, offline).await?
         }

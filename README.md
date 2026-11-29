@@ -33,6 +33,7 @@ Aurum is an **analysis and research tool**:
 - **Three modes** — `DEMO` (offline, bundled fixture), `HISTORICAL` (real provider bars), `LIVE` (planned; never simulated).
 - **Indicators** — EMA(20), RSI(14) and Momentum, implemented as pure, independently tested Rust functions.
 - **Rule engine** — transparent BUY/SELL/HOLD with the matched condition matrix exposed in every response.
+- **Signal journal** — `aurum journal` (text/json/csv) + `GET /api/v1/journal/{symbol}` for persisted local decisions (research-only, no trading).
 - **Terminal UI** — a clean `ratatui`/`crossterm` screen via `aurum watch`.
 - **REST API** — versioned `/api/v1/...` endpoints on `axum`.
 - **Storage** — SQLite (WAL) with dedupe and retention; `backup create | verify | restore`.
@@ -54,6 +55,14 @@ Then explore the API:
 cargo run -- server                          # http://127.0.0.1:8080
 curl http://127.0.0.1:8080/api/v1/status
 curl http://127.0.0.1:8080/api/v1/signal/XAUUSD
+curl 'http://127.0.0.1:8080/api/v1/journal/XAUUSD?limit=20'
+```
+
+After a few `signal` / `demo` runs, inspect the local research log:
+
+```bash
+cargo run -- journal XAUUSD --limit 20
+cargo run -- journal XAUUSD --format csv
 ```
 
 One-command showcase: `./scripts/demo.sh` (or `.\scripts\demo.ps1` on Windows).

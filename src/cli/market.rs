@@ -179,3 +179,94 @@ fn string_action(a: crate::signal::Action) -> &'static str {
         crate::signal::Action::Hold => "HOLD",
     }
 }
+
+/// `aurum journal <symbol>` — print persisted rule decisions from SQLite
+/// (research log; never executes trades).
+pub async fn run_journal(
+    config: Config,
+    symbol_str: &str,
+    limit: u32,
+    format: &str,
+) -> Result<()> {
+    let symbol = Symbol::normalize(symbol_str)?;
+    let limit = limit.clamp(1, 500);
+    let app = App::from_config(config).await?;
+    let rows = crate::storage::load_signal_journal(app.db().await, &symbol, limit).await?;
+    if rows.is_empty() {
+        println!(
+            "No persisted signals for {} yet. Run `aurum signal {} --offline` or `aurum demo` first.",
+            symbol.display(),
+            symbol.display()
+        );
+        app.close_db().await;
+        return Ok(());
+    }
+
+    match format {
+        "json" => {
+            let payload: Vec<serde_json::Value> = rows
+                .iter()
+                .map(|e| {
+                    json!({
+                        "timestamp": e.timestamp.to_rfc3339(),
+                        "symbol": symbol.display(),
+                        "price": e.signal.price,
+                        "action": string_action(e.signal.action),
+                        "strength": e.signal.strength,
+                        "max_strength": e.signal.max_strength,
+                        "indicators": {
+                            "ema20": e.signal.ema20,
+                            "rsi14": e.signal.rsi14,
+                            "momentum": e.signal.momentum
+                        },
+                        "conditions": e.signal.conditions
+                    })
+                })
+                .collect();
+            println!("{}", serde_json::to_string_pretty(&payload).unwrap());
+        }
+        "csv" => {
+            println!("timestamp,symbol,action,strength,max_strength,price,ema20,rsi14,momentum");
+            for e in &rows {
+                println!(
+                    "{},{},{},{},{},{:.5},{:.5},{:.2},{:.4}",
+                    e.timestamp.to_rfc3339(),
+                    symbol.display(),
+                    string_action(e.signal.action),
+                    e.signal.strength,
+                    e.signal.max_strength,
+                    e.signal.price,
+                    e.signal.ema20,
+                    e.signal.rsi14,
+                    e.signal.momentum
+                );
+            }
+        }
+        _ => {
+            println!(
+                "Signal journal — {} ({} row(s), local SQLite, research-only)",
+                symbol.display(),
+                rows.len()
+            );
+            println!(
+                "{:<22} {:>6} {:>3}/{:<3} {:>10} {:>8} {:>6} {:>8}",
+                "TIMESTAMP", "ACTION", "STR", "MAX", "PRICE", "EMA20", "RSI14", "MOM%"
+            );
+            for e in &rows {
+                println!(
+                    "{:<22} {:>6} {:>3}/{:<3} {:>10.2} {:>8.2} {:>6.1} {:>8.2}",
+                    e.timestamp.format("%Y-%m-%d %H:%M:%S"),
+                    string_action(e.signal.action),
+                    e.signal.strength,
+                    e.signal.max_strength,
+                    e.signal.price,
+                    e.signal.ema20,
+                    e.signal.rsi14,
+                    e.signal.momentum
+                );
+            }
+        }
+    }
+    app.close_db().await;
+    Ok(())
+}
