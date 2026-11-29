@@ -10,6 +10,8 @@
 
 Clone → demo → see the engine work. No API key, no network, no setup.
 
+Project page: https://ghourchiani.ir/projects/aurum-rs · Author: [Mohammad Pouya Ghourchiani](https://ghourchiani.ir) (BTF Kabir)
+
 </div>
 
 ---
