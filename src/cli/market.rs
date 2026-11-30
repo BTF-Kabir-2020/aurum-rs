@@ -182,12 +182,7 @@ fn string_action(a: crate::signal::Action) -> &'static str {
 
 /// `aurum journal <symbol>` — print persisted rule decisions from SQLite
 /// (research log; never executes trades).
-pub async fn run_journal(
-    config: Config,
-    symbol_str: &str,
-    limit: u32,
-    format: &str,
-) -> Result<()> {
+pub async fn run_journal(config: Config, symbol_str: &str, limit: u32, format: &str) -> Result<()> {
     let symbol = Symbol::normalize(symbol_str)?;
     let limit = limit.clamp(1, 500);
     let app = App::from_config(config).await?;
